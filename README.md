@@ -2,7 +2,7 @@ This Anticheat has been updated by Christiano9590 and is maintain (un-officially
 README.MD:
 # LightAntiCheat
 A lightweight and customizable anticheat, designed to detect common hacks.<br>
-Supported MC versions: 1.8-1.21. Folia, Geyser and [other plugins](F-A-Q.md) are also compatible.
+Supported MC versions: 1.8-26.4. Folia, Geyser and [other plugins](F-A-Q.md) are also compatible.
 
 ## Links
 * [SpigotMC page](https://www.spigotmc.org/resources/lightanticheat.112053/)
