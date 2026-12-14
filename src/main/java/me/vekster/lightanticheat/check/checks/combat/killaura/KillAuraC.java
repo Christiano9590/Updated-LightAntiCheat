@@ -8,14 +8,18 @@ import me.vekster.lightanticheat.event.playerattack.LACAsyncPlayerAttackEvent;
 import me.vekster.lightanticheat.player.LACPlayer;
 import me.vekster.lightanticheat.player.cache.history.HistoryElement;
 import me.vekster.lightanticheat.event.playerattack.LACPlayerAttackEvent;
+import me.vekster.lightanticheat.util.async.AsyncUtil;
 import me.vekster.lightanticheat.util.scheduler.Scheduler;
 import me.vekster.lightanticheat.version.VerUtil;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.util.Vector;
 
 import java.util.Set;
 
@@ -76,30 +80,48 @@ public class KillAuraC extends CombatCheck implements Listener {
             return;
 
         Entity entity = event.getEntity();
-        boolean entityImmured = true;
-        Set<Block> entityWithinBlocks = getWithinBlocks(entity);
-        for (Block block : entityWithinBlocks) {
-            if (isNotHittableThrough(block))
-                continue;
-            entityImmured = false;
-            break;
-        }
-        if (entityImmured && entity instanceof Player) {
-            Player damaged = (Player) entity;
-            LACPlayer lacDamagedPlayer = LACPlayer.getLacPlayer(damaged);
-            if (distance(lacDamagedPlayer.cache.history.onEvent.location.get(HistoryElement.FROM),
-                    lacDamagedPlayer.cache.history.onEvent.location.get(HistoryElement.FIRST)) >= 0.175)
-                entityImmured = false;
-            if (distance(lacDamagedPlayer.cache.history.onPacket.location.get(HistoryElement.FROM),
-                    lacDamagedPlayer.cache.history.onPacket.location.get(HistoryElement.FIRST)) >= 0.175)
-                entityImmured = false;
-        }
-
-        if (!entityImmured)
+        if (!wallBetween(player, entity))
             return;
 
         Buffer buffer = getBuffer(player, true);
-        callViolationEventIfRepeat(player, lacPlayer, event.getEvent(), buffer, Main.getBufferDurationMils() - 1000L);
+        callViolationEventIfRepeat(player, lacPlayer, event.getEvent(), buffer,
+                Main.getBufferDurationMils() - 1000L);
+    }
+
+    /**
+     * Walks a ray from the attacker's eyes to the upper body of the target and reports whether a run
+     * of fully-solid (occluding) blocks lies between them. Only full opaque cubes count, so glass,
+     * fences, slabs and foliage - which can legitimately be hit through or around - never flag.
+     */
+    private boolean wallBetween(Player attacker, Entity target) {
+        Location eye = attacker.getEyeLocation();
+        World world = AsyncUtil.getWorld(attacker);
+        if (world == null)
+            world = eye.getWorld();
+        if (world == null || target.getWorld() == null || !world.equals(target.getWorld()))
+            return false;
+
+        Vector start = eye.toVector();
+        Vector end = target.getLocation().toVector().add(new Vector(0.0D, VerUtil.getHeight(target) * 0.75D, 0.0D));
+        Vector delta = end.clone().subtract(start);
+        double dist = delta.length();
+        if (dist < 1.2D || dist > 7.0D)
+            return false;
+
+        Vector dir = delta.multiply(1.0D / dist);
+        int solid = 0;
+        for (double d = 0.4D; d <= dist - 0.4D; d += 0.2D) {
+            Vector point = start.clone().add(dir.clone().multiply(d));
+            Block block = AsyncUtil.getBlockAt(world,
+                    (int) Math.floor(point.getX()), (int) Math.floor(point.getY()), (int) Math.floor(point.getZ()));
+            if (block != null && block.getType().isOccluding()) {
+                if (++solid >= 2)
+                    return true;
+            } else {
+                solid = 0;
+            }
+        }
+        return false;
     }
 
     private static boolean isNotHittableThrough(Block block) {

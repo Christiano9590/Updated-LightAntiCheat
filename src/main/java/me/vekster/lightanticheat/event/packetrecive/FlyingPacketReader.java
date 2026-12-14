@@ -36,9 +36,9 @@ public class FlyingPacketReader {
         Double y = null;
         Double z = null;
         if (hasPosition) {
-            x = invokeDouble(nmsPacket, "getX", "x");
-            y = invokeDouble(nmsPacket, "getY", "y");
-            z = invokeDouble(nmsPacket, "getZ", "z");
+            x = readDoubleValue(nmsPacket, "getX", "x");
+            y = readDoubleValue(nmsPacket, "getY", "y");
+            z = readDoubleValue(nmsPacket, "getZ", "z");
             if (x == null || y == null || z == null) {
                 Double[] position = readPositionComponent(nmsPacket, "position", "pos");
                 if (position != null) {
@@ -56,8 +56,8 @@ public class FlyingPacketReader {
         float yaw = 0.0F;
         float pitch = 0.0F;
         if (hasRotation) {
-            Float yawValue = invokeFloat(nmsPacket, "getYRot", "yRot", "getYaw", "yaw");
-            Float pitchValue = invokeFloat(nmsPacket, "getXRot", "xRot", "getPitch", "pitch");
+            Float yawValue = readFloatValue(nmsPacket, "getYRot", "yRot", "getYaw", "yaw");
+            Float pitchValue = readFloatValue(nmsPacket, "getXRot", "xRot", "getPitch", "pitch");
             if (yawValue == null || pitchValue == null) {
                 logParseFailureOnce();
                 return null;
@@ -66,7 +66,7 @@ public class FlyingPacketReader {
             pitch = pitchValue;
         }
 
-        Boolean onGround = invokeBoolean(nmsPacket, "isOnGround", "onGround");
+        Boolean onGround = readBooleanValue(nmsPacket, "isOnGround", "onGround");
         if (onGround == null)
             onGround = false;
 
@@ -116,7 +116,7 @@ public class FlyingPacketReader {
             }
 
             if (!hasPosition && !hasRotation) {
-                Boolean ground = invokeBoolean(nmsPacket, "isOnGround", "onGround");
+                Boolean ground = readBooleanValue(nmsPacket, "isOnGround", "onGround");
                 if (ground != null)
                     onGround = ground;
             }
@@ -129,6 +129,72 @@ public class FlyingPacketReader {
     }
 
     @Nullable
+    private static Object readValue(Object target, String... names) {
+        for (String name : names) {
+            Object value = invokeGetter(target, name);
+            if (value != null)
+                return value;
+            value = readFieldByName(target, name);
+            if (value != null)
+                return value;
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Object invokeGetter(Object target, String name) {
+        try {
+            Method method = target.getClass().getMethod(name);
+            return method.invoke(target);
+        } catch (ReflectiveOperationException ignored) {
+            return null;
+        }
+    }
+
+    @Nullable
+    private static Object readFieldByName(Object target, String name) {
+        Class<?> type = target.getClass();
+        while (type != null && type != Object.class) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(target);
+            } catch (ReflectiveOperationException ignored) {
+                type = type.getSuperclass();
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Double readDoubleValue(Object target, String... names) {
+        Object value = readValue(target, names);
+        if (value instanceof Double)
+            return (Double) value;
+        if (value instanceof Float)
+            return ((Float) value).doubleValue();
+        return null;
+    }
+
+    @Nullable
+    private static Float readFloatValue(Object target, String... names) {
+        Object value = readValue(target, names);
+        if (value instanceof Float)
+            return (Float) value;
+        if (value instanceof Double)
+            return ((Double) value).floatValue();
+        return null;
+    }
+
+    @Nullable
+    private static Boolean readBooleanValue(Object target, String... names) {
+        Object value = readValue(target, names);
+        if (value instanceof Boolean)
+            return (Boolean) value;
+        return null;
+    }
+
+    @Nullable
     private static Double[] readPositionComponent(Object target, String... methodNames) {
         for (String methodName : methodNames) {
             try {
@@ -136,57 +202,11 @@ public class FlyingPacketReader {
                 Object value = method.invoke(target);
                 if (value == null)
                     continue;
-                Double x = invokeDouble(value, "getX", "x");
-                Double y = invokeDouble(value, "getY", "y");
-                Double z = invokeDouble(value, "getZ", "z");
+                Double x = readDoubleValue(value, "getX", "x");
+                Double y = readDoubleValue(value, "getY", "y");
+                Double z = readDoubleValue(value, "getZ", "z");
                 if (x != null && y != null && z != null)
                     return new Double[]{x, y, z};
-            } catch (ReflectiveOperationException ignored) {
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private static Double invokeDouble(Object target, String... methodNames) {
-        for (String methodName : methodNames) {
-            try {
-                Method method = target.getClass().getMethod(methodName);
-                Object value = method.invoke(target);
-                if (value instanceof Double)
-                    return (Double) value;
-                if (value instanceof Float)
-                    return ((Float) value).doubleValue();
-            } catch (ReflectiveOperationException ignored) {
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private static Float invokeFloat(Object target, String... methodNames) {
-        for (String methodName : methodNames) {
-            try {
-                Method method = target.getClass().getMethod(methodName);
-                Object value = method.invoke(target);
-                if (value instanceof Float)
-                    return (Float) value;
-                if (value instanceof Double)
-                    return ((Double) value).floatValue();
-            } catch (ReflectiveOperationException ignored) {
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private static Boolean invokeBoolean(Object target, String... methodNames) {
-        for (String methodName : methodNames) {
-            try {
-                Method method = target.getClass().getMethod(methodName);
-                Object value = method.invoke(target);
-                if (value instanceof Boolean)
-                    return (Boolean) value;
             } catch (ReflectiveOperationException ignored) {
             }
         }

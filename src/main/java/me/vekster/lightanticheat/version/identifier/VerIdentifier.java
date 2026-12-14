@@ -44,10 +44,14 @@ public class VerIdentifier {
         if (modernMatcher.find()) {
             int majorVersion = Integer.parseInt(modernMatcher.group(1));
             int minorVersion = Integer.parseInt(modernMatcher.group(2));
+            // Legacy scheme is "1.<minor>" (e.g. 1.21.11). Starting in 2026, Minecraft switched to a
+            // year-based scheme where the first number is the two-digit year (26.1, 26.2, 26.3, 26.4, ...).
+            // For the legacy scheme the minor number selects the handler; for the year-based scheme the
+            // major (year) number does, which fromMinorVersion() maps to the newest supported handler.
             return fromMinorVersion(majorVersion == 1 ? minorVersion : majorVersion);
         }
 
-        return LACVersion.V1_20;
+        return LACVersion.V1_21;
     }
 
     public static boolean isVersionAtLeast(int major, int minor, int patch) {

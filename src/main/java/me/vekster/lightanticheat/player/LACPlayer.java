@@ -14,13 +14,15 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class LACPlayer extends VerPlayer {
 
+    private static final Map<UUID, PlayerViolations> VIOLATIONS_HISTORY = new ConcurrentHashMap<>();
+
     private LACPlayer(Player player) {
         super(player);
         this.uuid = player.getUniqueId();
         this.joinTime = System.currentTimeMillis();
         this.cache = new PlayerCache(player);
         this.cooldown = new PlayerCooldown();
-        this.violations = new PlayerViolations();
+        this.violations = VIOLATIONS_HISTORY.computeIfAbsent(uuid, key -> new PlayerViolations());
         PLAYERS.put(uuid, this);
     }
 

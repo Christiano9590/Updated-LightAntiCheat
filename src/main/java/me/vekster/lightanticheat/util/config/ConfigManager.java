@@ -276,7 +276,7 @@ public class ConfigManager extends PlaceholderConvertor {
     public static CheckSetting loadCheck(CheckSetting checkSetting) {
         CheckName checkName = checkSetting.name;
         ConfigurationSection section = getCheckSection(checkName);
-        if ((section == null || section.getKeys(false).isEmpty()) && checkName == CheckName.NOFALL_C)
+        if ((section == null || section.getKeys(false).isEmpty()))
             section = getCheckSection(CheckName.NOFALL_B);
         if (section == null || section.getKeys(false).isEmpty()) {
             Logger.logConsole(LogType.ERROR, "(" + Main.getInstance().getName() + ") config.yml is invalid! " +

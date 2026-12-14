@@ -5,8 +5,8 @@ api-version: '1.13'
 folia-supported: true
 softdepend: [ Geyser-Spigot, floodgate, GSit, mcMMO, ValhallaMMO, VeinMiner, AureliumSkills, ExecutableItems, EnchantsSquared ]
 description: A lightweight and customizable anticheat, designed to detect common hacks.
-authors: [ Vekster, pawsashatoy, Onako2 ]
-website: www.reworlds.net
+authors: [ Vekster, Pawsashatoy, Onako2, Christiano9590 ]
+website: https://github.com/Christiano9590/Updated-LightAntiCheat
 commands:
   lightanticheat:
     aliases: [ light, lac, anticheat, ac ]

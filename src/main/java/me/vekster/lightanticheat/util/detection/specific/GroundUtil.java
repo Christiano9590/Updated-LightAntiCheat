@@ -31,6 +31,13 @@ public class GroundUtil extends BlockUtil {
                 0.625, 0.6875, 0.75, 0.8125,
                 0.875, 0.9375
         ));
+        // one of the core problems of this anticheat is that it doesn't model per-block
+        // heights: any non-occluding block is accepted as valid ground whenever the
+        // player's Y fraction is a member of this one global set --
+        // "return BLOCK_HEIGHTS.contains((float) getBlockY(y));"
+        // e.g. a bottom slab (real height 0.5) is accepted at 0.0625, 0.1875, 0.9375,
+        // etc., not just at 0.5, so partial blocks can be misread as ground.
+        // i will not fix this btw, anyone who's willing to refactor the whole ac be my guest XD
         blockHeights.forEach(aDouble -> BLOCK_HEIGHTS.add(aDouble.floatValue()));
         blockHeights.remove(0.0);
         LOWEST_BLOCK_HEIGHT = Collections.min(blockHeights).floatValue();

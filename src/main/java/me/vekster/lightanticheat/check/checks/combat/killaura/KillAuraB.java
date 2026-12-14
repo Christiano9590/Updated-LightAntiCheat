@@ -139,7 +139,8 @@ public class KillAuraB extends CombatCheck implements Listener {
             double yawChange2 = getYawChange(eyeLocation, lacPlayer);
             double yawChange3 = getYawChange(player.getEyeLocation(), lacPlayer);
             float resultAngle = finalAngle - (float) max(yawChange, yawChange1, yawChange2, yawChange3);
-            if (resultAngle <= finalMaxAngle * 1.1 + 5 + finalExtraOffset)
+            double angleThreshold = finalMaxAngle * 1.1 + 5 + finalExtraOffset;
+            if (resultAngle <= angleThreshold)
                 return;
 
             if (System.currentTimeMillis() - buffer.getLong("lastFlagTime") <= 200) return;

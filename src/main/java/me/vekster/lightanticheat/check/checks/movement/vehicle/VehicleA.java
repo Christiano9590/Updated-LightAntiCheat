@@ -518,8 +518,12 @@ public class VehicleA extends MovementCheck implements Listener {
     }
 
     private boolean isBoat(Entity vehicle) {
-        return vehicle != null && (vehicle.getType() == EntityType.BOAT ||
-                vehicle.getType().name().equalsIgnoreCase("CHEST_BOAT"));
+        if (vehicle == null)
+            return false;
+        // Since 1.21.2 boats are per-wood entities (OAK_BOAT, SPRUCE_CHEST_BOAT, BAMBOO_RAFT, ...),
+        // so the legacy BOAT/CHEST_BOAT types no longer match actual boats. Match by name instead.
+        String name = vehicle.getType().name();
+        return name.contains("BOAT") || name.contains("RAFT");
     }
 
     private double getBoatHorizontalSpeed(Location previous, Location from, Location to) {

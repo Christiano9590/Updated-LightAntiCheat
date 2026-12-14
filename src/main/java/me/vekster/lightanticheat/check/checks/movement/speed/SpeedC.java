@@ -155,10 +155,10 @@ public class SpeedC extends MovementCheck implements Listener {
                 buffer.put("speedTicks", 0);
             return;
         } else {
-            buffer.put("localPlayerRaport", Math.min(buffer.getInt("localPlayerRaport") + 3, 60));
+            buffer.put("localPlayerReport", Math.min(buffer.getInt("localPlayerReport") + 3, 60));
         }
 
-        if (buffer.getInt("localPlayerRaport") <= 30) {
+        if (buffer.getInt("localPlayerReport") <= 30) {
             buffer.put("flags", Math.max(buffer.getInt("flags") - 1, 0));
             return;
         }
@@ -255,13 +255,13 @@ public class SpeedC extends MovementCheck implements Listener {
 
     private void resetPrediction(Buffer buffer) {
         buffer.put("speedTicks", 0);
-        buffer.put("localPlayerRaport", 0);
+        buffer.put("localPlayerReport", 0);
         buffer.put("flags", 0);
         buffer.put("localAirTicker", 0);
     }
 
     private void decayPrediction(Buffer buffer, int reportDecay, int flagDecay) {
-        buffer.put("localPlayerRaport", Math.max(buffer.getInt("localPlayerRaport") - reportDecay, 0));
+        buffer.put("localPlayerReport", Math.max(buffer.getInt("localPlayerReport") - reportDecay, 0));
         buffer.put("flags", Math.max(buffer.getInt("flags") - flagDecay, 0));
     }
 

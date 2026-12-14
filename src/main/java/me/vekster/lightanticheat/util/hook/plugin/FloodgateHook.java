@@ -122,7 +122,7 @@ public class FloodgateHook {
                 if (block.getType().name().endsWith("_STAIRS"))
                     return true;
         }
-        if (checkName == CheckName.STEP_A) {
+        if (checkName == CheckName.STEP_A || checkName == CheckName.STEP_B) {
             for (Block block : CheckUtil.getDownBlocks(player, 0.12))
                 if (block.getType().name().endsWith("_STAIRS"))
                     return true;

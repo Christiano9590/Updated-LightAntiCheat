@@ -1,173 +1,163 @@
 package me.vekster.lightanticheat.check.checks.packet.timer;
 
+import me.vekster.lightanticheat.Main;
 import me.vekster.lightanticheat.check.CheckName;
 import me.vekster.lightanticheat.check.buffer.Buffer;
 import me.vekster.lightanticheat.check.checks.packet.PacketCheck;
+import me.vekster.lightanticheat.event.packetrecive.LACAsyncPacketReceiveEvent;
+import me.vekster.lightanticheat.event.packetrecive.packettype.PacketType;
 import me.vekster.lightanticheat.event.playermove.LACAsyncPlayerMoveEvent;
 import me.vekster.lightanticheat.player.LACPlayer;
-import me.vekster.lightanticheat.player.cache.PlayerCache;
 import me.vekster.lightanticheat.util.hook.plugin.FloodgateHook;
 import me.vekster.lightanticheat.util.tps.TPSCalculator;
 import me.vekster.lightanticheat.version.VerPlayer;
 import me.vekster.lightanticheat.version.identifier.LACVersion;
 import me.vekster.lightanticheat.version.identifier.VerIdentifier;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
-/**
- * Timer hack
- */
 public class TimerA extends PacketCheck implements Listener {
-    private static final long NEGATIVE_BALANCE_LIMIT = -800L;
-    private static final long BASE_BALANCE_THRESHOLD = 125L;
-    private static final long THRESHOLD_INCREMENT = 50L;
-    private static final long PACKET_INCREMENT = 50L;
+    private static final double TICK_MILLIS = 50.0D;
+    private static final double DEFAULT_MAX_SPEED = 1.0D;
+    private static final double BALANCE_FLOOR = -250.0D;
+    private static final double BALANCE_CEILING = 500.0D;
+    private static final double BASE_THRESHOLD = 180.0D;
+    private static final double BEDROCK_EXTRA_SPEED = 0.35D;
+    private static final double BEDROCK_EXTRA_THRESHOLD = 120.0D;
+    private static final long MAX_ELAPSED_MS = 1000L;
+    private static final double POST_FLAG_CUT = 0.75D;
+    private static final long MIN_WINDOW_MS = 2000L;
+    private static final long FLAG_COOLDOWN_MS = 5000L;
 
     public TimerA() {
         super(CheckName.TIMER_A);
     }
 
     @EventHandler
-    public void onAsyncMovement(LACAsyncPlayerMoveEvent event) {
+    public void onAsyncPacketReceive(LACAsyncPacketReceiveEvent event) {
         Player player = event.getPlayer();
         LACPlayer lacPlayer = event.getLacPlayer();
-        PlayerCache cache = lacPlayer.cache;
 
+        if (event.getPacketType() != PacketType.FLYING)
+            return;
         if (!isCheckAllowed(player, lacPlayer, true))
+            return;
+        if (FloodgateHook.isProbablyPocketEditionPlayer(player, true))
             return;
 
         Buffer buffer = getBuffer(player, true);
         long currentTime = System.currentTimeMillis();
 
-        boolean positionChanged = distance(event.getFrom(), event.getTo()) > 0.0D;
-        boolean rotationChanged = event.getFrom().getYaw() != event.getTo().getYaw() ||
-                event.getFrom().getPitch() != event.getTo().getPitch();
-        if (positionChanged || rotationChanged)
-            buffer.put("moved", true);
-
-        if (!buffer.getBoolean("moved") || currentTime - lacPlayer.joinTime < 5000L) {
-            resetTiming(buffer, currentTime, true);
+        if (!buffer.getBoolean("moved") || currentTime - lacPlayer.joinTime < 5000L)
             return;
-        }
-
-        if (VerIdentifier.getVersion().isOlderOrEqualsTo(LACVersion.V1_8) && currentTime - lacPlayer.joinTime < 12000L) {
-            resetTiming(buffer, currentTime, true);
+        if (VerIdentifier.getVersion().isOlderOrEqualsTo(LACVersion.V1_8) &&
+                currentTime - lacPlayer.joinTime < 12000L)
             return;
-        }
 
-        int ping = VerPlayer.getPing(player, true);
-        double tps = TPSCalculator.getTPS();
-        if (ping > 300 || tps < 18.5D || TPSCalculator.getTickDurationInMs() > 150L) {
-            resetTiming(buffer, currentTime, false);
-            buffer.put("largeDelayGrace", 5);
-            decay(buffer, 0.5D);
-            return;
-        }
-
-        if (isNearWeb(event)) {
-            resetTiming(buffer, currentTime, true);
-            buffer.put("largeDelayGrace", 5);
-            decay(buffer, 0.05D);
-            return;
-        }
-
-        if (currentTime - cache.lastTeleport < 1000L ||
-                currentTime - cache.lastWorldChange < 1000L ||
-                currentTime - cache.lastGamemodeChange < 2500L ||
-                currentTime - cache.lastRespawn < 1500L) {
-            resetTiming(buffer, currentTime, true);
-            buffer.put("largeDelayGrace", 3);
+        if (currentTime - lacPlayer.cache.lastTeleport < 1000L ||
+                currentTime - lacPlayer.cache.lastWorldChange < 1000L ||
+                currentTime - lacPlayer.cache.lastGamemodeChange < 2500L ||
+                currentTime - lacPlayer.cache.lastRespawn < 1500L ||
+                currentTime - lacPlayer.cache.lastWindCharge < 3000L ||
+                currentTime - lacPlayer.cache.lastWindChargeReceive < 1000L) {
+            reset(buffer, currentTime);
             return;
         }
 
         if (player.isInsideVehicle()) {
             buffer.put("skipVehiclePacket", !buffer.getBoolean("skipVehiclePacket"));
-            if (!buffer.getBoolean("skipVehiclePacket"))
+            if (!buffer.getBoolean("skipVehiclePacket")) {
+                buffer.put("lastTime", currentTime);
                 return;
+            }
         }
 
         long lastTime = buffer.getLong("lastTime");
-        if (lastTime == 0L) {
+        long elapsed = lastTime == 0L ? (long) TICK_MILLIS : currentTime - lastTime;
+
+        if (elapsed < 0L) {
+            return;
+        }
+
+        long windowStart = buffer.getLong("windowStart");
+        if (windowStart == 0L) {
             buffer.put("lastTime", currentTime);
+            buffer.put("windowStart", currentTime);
+            buffer.put("windowPackets", 0);
             return;
         }
 
-        long elapsed = currentTime - lastTime;
         buffer.put("lastTime", currentTime);
-        if (elapsed < 1L)
-            elapsed = 1L;
 
-        boolean bedrockPlayer = FloodgateHook.isBedrockPlayer(player, true) ||
-                FloodgateHook.isProbablyPocketEditionPlayer(player, true);
-        long pingAllowance = Math.min(175L, Math.max(0L, ping - 50L) / 2L);
-        long tpsAllowance = (long) Math.ceil(Math.max(0.0D, 20.0D - Math.min(20.0D, tps)) * 35.0D);
-        long bedrockAllowance = bedrockPlayer ? 175L : 0L;
-        long dynamicThreshold = BASE_BALANCE_THRESHOLD + pingAllowance + tpsAllowance + bedrockAllowance;
-
-        long balanceThreshold = buffer.getLong("balanceThreshold");
-        if (balanceThreshold < dynamicThreshold)
-            balanceThreshold = dynamicThreshold;
-
-        long newBalance = buffer.getLong("timerBalance") + PACKET_INCREMENT - elapsed;
-        if (elapsed > 250L) {
-            buffer.put("timerBalance", Math.max(NEGATIVE_BALANCE_LIMIT, newBalance));
-            buffer.put("largeDelayGrace", 5);
-            buffer.put("balanceThreshold", balanceThreshold);
-            return;
-        }
-        if (elapsed > 120L) {
-            buffer.put("timerBalance", Math.max(NEGATIVE_BALANCE_LIMIT, newBalance));
-            buffer.put("largeDelayGrace", 3);
-            buffer.put("balanceThreshold", balanceThreshold);
+        if (elapsed > MAX_ELAPSED_MS) {
+            buffer.put("balance", Math.max(BALANCE_FLOOR, buffer.getDouble("balance") - TICK_MILLIS));
+            buffer.put("windowStart", currentTime);
+            buffer.put("windowPackets", 0);
             return;
         }
 
-        if (buffer.getInt("largeDelayGrace") > 0) {
-            buffer.put("timerBalance", Math.max(NEGATIVE_BALANCE_LIMIT, newBalance));
-            buffer.put("largeDelayGrace", buffer.getInt("largeDelayGrace") - 1);
-            buffer.put("balanceThreshold", balanceThreshold);
-            return;
-        }
+        int windowPackets = buffer.getInt("windowPackets") + 1;
+        buffer.put("windowPackets", windowPackets);
 
-        if (newBalance > balanceThreshold) {
-            if (currentTime - buffer.getLong("lastInvalidTime") > 750L) {
-                buffer.put("lastInvalidTime", currentTime);
+        long windowLength = currentTime - windowStart;
+        if (windowLength < MIN_WINDOW_MS)
+            return;
+
+        boolean bedrock = FloodgateHook.isBedrockPlayer(player, true);
+        int ping = VerPlayer.getPing(player, true);
+        double tps = TPSCalculator.getTPS();
+
+        double maxSpeed = Main.getInstance().getConfig()
+                .getDouble("checks.packet.timer.timer_a.maximum-speed", DEFAULT_MAX_SPEED);
+        if (maxSpeed <= 1.0D)
+            maxSpeed = 1.0D;
+        if (bedrock)
+            maxSpeed += BEDROCK_EXTRA_SPEED;
+
+        double observedInterval = (double) windowLength / (double) windowPackets;
+
+        double excessRatio = (TICK_MILLIS / observedInterval) / maxSpeed - 1.0D;
+        if (excessRatio < 0.0D)
+            excessRatio = 0.0D;
+
+        double surplusPackets = excessRatio * windowPackets;
+        double gain = surplusPackets > 0.0D
+                ? surplusPackets * TICK_MILLIS
+                : -2.0D * TICK_MILLIS;
+        double balance = Math.min(BALANCE_CEILING,
+                Math.max(BALANCE_FLOOR, buffer.getDouble("balance") + gain));
+
+        double threshold = BASE_THRESHOLD +
+                Math.min(220.0D, Math.max(0, ping - 50) * 0.8D) +
+                Math.max(0.0D, 20.0D - Math.min(20.0D, tps)) * 45.0D +
+                (bedrock ? BEDROCK_EXTRA_THRESHOLD : 0.0D);
+
+        if (balance > threshold) {
+            if (currentTime - buffer.getLong("lastFlagTime") > FLAG_COOLDOWN_MS) {
+                buffer.put("lastFlagTime", currentTime);
                 flag(player, lacPlayer);
             }
-            balanceThreshold += THRESHOLD_INCREMENT;
-        } else {
-            if (balanceThreshold > dynamicThreshold && newBalance < dynamicThreshold / 2L)
-                balanceThreshold--;
-            decay(buffer, 0.02D);
+            balance -= threshold * POST_FLAG_CUT;
         }
 
-        buffer.put("timerBalance", Math.max(NEGATIVE_BALANCE_LIMIT, newBalance));
-        buffer.put("balanceThreshold", balanceThreshold);
+        buffer.put("balance", balance);
+        buffer.put("windowStart", currentTime);
+        buffer.put("windowPackets", 0);
     }
 
-    private void resetTiming(Buffer buffer, long currentTime, boolean resetBalance) {
-        buffer.put("lastTime", currentTime);
-        if (!resetBalance)
+    @EventHandler
+    public void onAsyncMovement(LACAsyncPlayerMoveEvent event) {
+        if (distance(event.getFrom(), event.getTo()) == 0)
             return;
-        buffer.put("timerBalance", 0L);
-        buffer.put("balanceThreshold", BASE_BALANCE_THRESHOLD);
+        Buffer buffer = getBuffer(event.getPlayer(), true);
+        buffer.put("moved", true);
     }
 
-    private boolean isNearWeb(LACAsyncPlayerMoveEvent event) {
-        return hasWeb(event.getFromWithinMaterials()) || hasWeb(event.getToWithinMaterials()) ||
-                hasWeb(event.getFromDownMaterials()) || hasWeb(event.getToDownMaterials());
-    }
-
-    private boolean hasWeb(Iterable<Material> materials) {
-        for (Material material : materials)
-            if (material != null && material.name().contains("WEB"))
-                return true;
-        return false;
-    }
-
-    private void decay(Buffer buffer, double amount) {
-        buffer.put("violations", Math.max(buffer.getDouble("violations") - amount, 0.0D));
+    private void reset(Buffer buffer, long currentTime) {
+        buffer.put("lastTime", currentTime);
+        buffer.put("windowStart", currentTime);
+        buffer.put("windowPackets", 0);
+        buffer.put("balance", 0.0D);
     }
 }

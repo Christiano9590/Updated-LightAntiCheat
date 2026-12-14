@@ -12,7 +12,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
 /**
- * Impassible SetCreativeSlot packet
+ * Impossible SetCreativeSlot packet
  */
 public class BadPacketsC extends PacketCheck implements Listener {
     public BadPacketsC() {

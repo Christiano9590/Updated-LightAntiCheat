@@ -1,4 +1,4 @@
-package me.vekster.lightanticheat.check.checks.movement.noslow;
+package me.vekster.lightanticheat.check.checks.movement.noweb;
 
 import me.vekster.lightanticheat.check.CheckName;
 import me.vekster.lightanticheat.check.buffer.Buffer;
@@ -18,9 +18,9 @@ import org.bukkit.potion.PotionEffectType;
 /**
  * Speed inside a cobweb
  */
-public class NoSlowA extends MovementCheck implements Listener {
-    public NoSlowA() {
-        super(CheckName.NOSLOW_A);
+public class NoWebA extends MovementCheck implements Listener {
+    public NoWebA() {
+        super(CheckName.NOWEB_A);
     }
 
     @Override

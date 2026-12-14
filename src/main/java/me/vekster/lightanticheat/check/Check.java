@@ -95,4 +95,22 @@ public abstract class Check extends CheckUtil {
         buffer.put("lastMethodFlag", currentTime);
     }
 
+    // Overload for checks that pass a verbose/debug string (e.g. LiquidWalkB).
+    // Identical repeat logic; logs the debug detail only when a violation actually fires.
+    public void callViolationEventIfRepeat(Player player, LACPlayer lacPlayer, Cancellable cancellable, Buffer buffer, long duration, String verbose) {
+        long currentTime = System.currentTimeMillis();
+        if (currentTime - buffer.getLong("lastMethodFlag") <= duration) {
+            callViolationEvent(player, lacPlayer, cancellable);
+            if (verbose != null && !verbose.isEmpty())
+                Bukkit.getLogger().info("[LAC] " + player.getName() + " -> " + verbose);
+            if (buffer.isExists("missedMethodFlag") && buffer.getBoolean("missedMethodFlag")) {
+                callViolationEvent(player, lacPlayer, cancellable);
+                buffer.put("missedMethodFlag", false);
+            }
+        } else {
+            buffer.put("missedMethodFlag", true);
+        }
+        buffer.put("lastMethodFlag", currentTime);
+    }
+
 }
